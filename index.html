@@ -50,7 +50,7 @@
   <header class="bg-white/90 dark:bg-slate-900/90 backdrop-blur sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 shadow-xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
       <!-- App Brand -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 cursor-pointer select-none flex-shrink-0" id="brandLogoHome" title="Back to Categories Overview">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
           <i data-lucide="layers" class="w-5 h-5"></i>
         </div>
@@ -82,12 +82,12 @@
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex items-center gap-2">
-        <!-- Add Bookmark Button -->
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <!-- Add Bookmark Button (Made invisible instead of hidden to preserve exact layout width) -->
         <button 
           id="btnOpenAddBookmark" 
-          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm shadow-sm transition shadow-brand-600/30"
-          title="Add a new bookmark"
+          class="invisible pointer-events-none inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm shadow-sm transition-opacity duration-200 shadow-brand-600/30"
+          title="Add a new bookmark to this space"
         >
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span class="hidden md:inline">Add Bookmark</span>
@@ -96,7 +96,7 @@
         <!-- Check Dead Links Button -->
         <button 
           id="btnCheckHealth" 
-          class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm transition"
+          class="invisible pointer-events-none inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm transition-opacity duration-200"
           title="Check link status for broken or dead URLs"
         >
           <i data-lucide="activity" class="w-4 h-4 text-emerald-500"></i>
@@ -126,6 +126,10 @@
               Import Backup
               <input id="fileImportJson" type="file" accept=".json" class="hidden" />
             </label>
+            <button id="btnReloadCsv" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition text-brand-600 dark:text-brand-400 font-medium">
+              <i data-lucide="refresh-cw" class="w-4 h-4 text-brand-500"></i>
+              Reload from CSV Files
+            </button>
             <div class="my-1 border-t border-slate-200 dark:border-slate-800"></div>
             <button id="btnToggleDarkMode" class="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition">
               <span class="flex items-center gap-2.5">
@@ -153,109 +157,165 @@
     </div>
   </div>
 
-  <!-- Spaces Navigation Bar (Tabs for Accounts/Workspaces) -->
-  <div class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-16 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-      <!-- Horizontal Scrollable Spaces Tabs -->
-      <div id="spacesTabsContainer" class="flex items-center gap-1.5 overflow-x-auto py-2.5 no-scrollbar scroll-smooth flex-1">
+  <!-- App Navigation Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 relative overflow-hidden min-h-[calc(100vh-8rem)]">
+
+    <!-- VIEW 1: Categories / Spaces Overview Grid View -->
+    <div id="viewCategories" class="transition-all duration-300 transform opacity-100 scale-100">
+      <!-- Header Banner -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-5 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
+            <span>Workspaces & Categories</span>
+          </h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Choose a workspace card below to explore its links, sessions, and bookmarks.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button 
+            id="btnOpenAddSpace" 
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-500/20 transition"
+            title="Create a new Space / Category"
+          >
+            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+            <span>New Space</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Categories Cards Grid -->
+      <div id="spacesGridContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <!-- Rendered dynamically -->
       </div>
-
-      <!-- Add Space Button -->
-      <div class="flex-shrink-0 pl-2 border-l border-slate-200 dark:border-slate-800 py-1">
-        <button 
-          id="btnOpenAddSpace" 
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition"
-          title="Create a new Space / Account Tab"
-        >
-          <i data-lucide="folder-plus" class="w-3.5 h-3.5 text-brand-600 dark:text-brand-400"></i>
-          <span>New Space</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Main Content Area -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    <!-- Active Space Info Banner -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200 dark:border-slate-800">
-      <div>
-        <div class="flex items-center gap-3">
-          <h2 id="activeSpaceTitle" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Loading...</h2>
-          <span id="activeSpaceEmailBadge" class="hidden text-xs px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"></span>
-        </div>
-        <p id="activeSpaceDescription" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
-      </div>
-
-      <!-- Space Actions -->
-      <div class="flex items-center gap-2 self-start sm:self-auto">
-        <button 
-          id="btnOpenAllInSpace" 
-          class="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition"
-          title="Open all bookmarks in this space in new tabs"
-        >
-          <i data-lucide="external-link" class="w-3.5 h-3.5 text-brand-500"></i>
-          Open All Tabs
-        </button>
-        <button 
-          id="btnEditActiveSpace" 
-          class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition"
-          title="Edit Space details"
-        >
-          <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-        </button>
-        <button 
-          id="btnDeleteActiveSpace" 
-          class="p-1.5 rounded-lg border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 dark:text-red-400 transition"
-          title="Delete this Space"
-        >
-          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-        </button>
-      </div>
     </div>
 
-    <!-- Dead Link Clean Banner (Visible when dead links detected) -->
-    <div id="deadLinksAlert" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center flex-shrink-0">
-          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+    <!-- VIEW 2: Detail Space View (Links inside selected Space) -->
+    <div id="viewSpaceDetail" class="hidden transition-all duration-300 transform opacity-0 translate-x-8">
+      <!-- Breadcrumb & Back Navigation -->
+      <div class="mb-5 flex items-center justify-between gap-4">
+        <button 
+          id="btnBackToCategories" 
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-xs transition group"
+        >
+          <i data-lucide="arrow-left" class="w-4 h-4 text-slate-400 group-hover:-translate-x-1 transition-transform"></i>
+          <span>Back to All Categories</span>
+        </button>
+
+        <!-- Quick Switch Pill Menu -->
+        <div class="hidden sm:flex items-center gap-1.5 overflow-x-auto py-1" id="quickSpaceSwitchContainer">
+          <!-- Rendered dynamically -->
         </div>
+      </div>
+
+      <!-- Active Space Info Banner -->
+      <div id="spaceDetailHeaderBanner" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
         <div>
-          <p class="text-sm font-semibold text-amber-900 dark:text-amber-200" id="deadLinksAlertText">Dead links detected!</p>
-          <p class="text-xs text-amber-700 dark:text-amber-400">Some of your bookmarks appear unreachable or returned error codes.</p>
+          <div class="flex items-center gap-3">
+            <span id="activeSpaceColorIndicator" class="w-3.5 h-3.5 rounded-full ring-4 ring-slate-100 dark:ring-slate-800"></span>
+            <h2 id="activeSpaceTitle" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Workspace</h2>
+            <span id="activeSpaceEmailBadge" class="hidden text-xs px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"></span>
+          </div>
+          <p id="activeSpaceDescription" class="text-xs text-slate-500 dark:text-slate-400 mt-1 pl-6.5"></p>
+        </div>
+
+        <!-- Space Actions -->
+        <div id="spaceDetailActions" class="flex items-center gap-2 self-start sm:self-auto pt-2 sm:pt-0">
+          <button 
+            id="btnDetailAddBookmark" 
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs shadow-sm transition shadow-brand-600/30"
+            title="Add a new bookmark into this space"
+          >
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Add Bookmark</span>
+          </button>
+          <button 
+            id="btnOpenAllInSpace" 
+            class="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/60 dark:hover:bg-brand-900/80 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800/80 transition"
+            title="Open all bookmarks in this space in new tabs"
+          >
+            <i data-lucide="external-link" class="w-3.5 h-3.5 text-brand-600"></i>
+            Open All Tabs
+          </button>
+          <button 
+            id="btnEditActiveSpace" 
+            class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition"
+            title="Edit Space details"
+          >
+            <i data-lucide="edit-3" class="w-4 h-4"></i>
+          </button>
+          <button 
+            id="btnDeleteActiveSpace" 
+            class="p-2 rounded-xl border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 dark:text-red-400 transition"
+            title="Delete this Space"
+          >
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="btnRemoveAllDead" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg transition shadow-xs">
-          Remove Dead Links
-        </button>
-        <button id="btnDismissDeadAlert" class="p-1.5 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-lg text-xs">
-          Dismiss
+
+      <!-- Search Results Header (Only shown when searching) -->
+      <div id="searchResultsHeader" class="hidden mb-6 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+            <i data-lucide="search" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
+              <span>Search Results</span>
+              <span id="searchResultCount" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">0</span>
+            </h3>
+            <p class="text-xs text-slate-400" id="searchQueryLabel">Searching across all workspaces</p>
+          </div>
+        </div>
+        <button id="btnClearSearch" class="text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          Clear Search
         </button>
       </div>
-    </div>
 
-    <!-- Bookmarks Grid -->
-    <div id="bookmarksGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-      <!-- Bookmark cards injected here dynamically -->
-    </div>
-
-    <!-- Empty State -->
-    <div id="emptyState" class="hidden text-center py-20 px-4">
-      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
-        <i data-lucide="bookmark" class="w-8 h-8"></i>
+      <!-- Dead Link Clean Banner (Visible when dead links detected) -->
+      <div id="deadLinksAlert" class="hidden mb-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center flex-shrink-0">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-amber-900 dark:text-amber-200" id="deadLinksAlertText">Dead links detected!</p>
+            <p class="text-xs text-amber-700 dark:text-amber-400">Some of your bookmarks appear unreachable or returned error codes.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnRemoveAllDead" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded-lg transition shadow-xs">
+            Remove Dead Links
+          </button>
+          <button id="btnDismissDeadAlert" class="p-1.5 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-lg text-xs">
+            Dismiss
+          </button>
+        </div>
       </div>
-      <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">No bookmarks in this space yet</h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto mt-1 mb-5">
-        Add your web apps, Google Docs, dashboards, or links. We will automatically grab the logo and favicon!
-      </p>
-      <button 
-        onclick="document.getElementById('btnOpenAddBookmark').click()" 
-        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-xs shadow-md transition"
-      >
-        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-        Add Your First Bookmark
-      </button>
+
+      <!-- Bookmarks Grid -->
+      <div id="bookmarksGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <!-- Bookmark cards injected here dynamically -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden text-center py-16 px-4 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+          <i data-lucide="bookmark" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-base font-semibold text-slate-800 dark:text-slate-200">No bookmarks in this space yet</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto mt-1 mb-5">
+          Add your web apps, Google Docs, dashboards, or links. We will automatically grab the logo and favicon!
+        </p>
+        <button 
+          onclick="document.getElementById('btnOpenAddBookmark').click()" 
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-medium text-xs shadow-md transition"
+        >
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          Add Your First Bookmark
+        </button>
+      </div>
     </div>
   </main>
 

@@ -81,6 +81,7 @@ class EasyTabManagerApp {
     this.selectedColor = COLOR_PALETTE[0];
     this.searchQuery = '';
     this.activeFilter = 'all';
+    this.currentView = 'categories'; // 'categories' or 'detail'
 
     this.initElements();
     this.initTheme();
@@ -280,6 +281,7 @@ class EasyTabManagerApp {
   initElements() {
     // Buttons
     this.btnOpenAddBookmark = document.getElementById('btnOpenAddBookmark');
+    this.btnDetailAddBookmark = document.getElementById('btnDetailAddBookmark');
     this.btnOpenAddSpace = document.getElementById('btnOpenAddSpace');
     this.btnCheckHealth = document.getElementById('btnCheckHealth');
     this.btnOpenAllInSpace = document.getElementById('btnOpenAllInSpace');
@@ -287,6 +289,7 @@ class EasyTabManagerApp {
     this.btnDeleteActiveSpace = document.getElementById('btnDeleteActiveSpace');
     this.btnExportJson = document.getElementById('btnExportJson');
     this.fileImportJson = document.getElementById('fileImportJson');
+    this.btnReloadCsv = document.getElementById('btnReloadCsv');
     this.btnToggleDarkMode = document.getElementById('btnToggleDarkMode');
     this.btnToggleMore = document.getElementById('btnToggleMore');
     this.menuMore = document.getElementById('menuMore');
@@ -299,13 +302,26 @@ class EasyTabManagerApp {
     this.storageModeBadge = document.getElementById('storageModeBadge');
     this.storageModeText = document.getElementById('storageModeText');
 
-    // Containers
-    this.spacesTabsContainer = document.getElementById('spacesTabsContainer');
+    // Navigation & Views
+    this.brandLogoHome = document.getElementById('brandLogoHome');
+    this.viewCategories = document.getElementById('viewCategories');
+    this.viewSpaceDetail = document.getElementById('viewSpaceDetail');
+    this.btnBackToCategories = document.getElementById('btnBackToCategories');
+    this.quickSpaceSwitchContainer = document.getElementById('quickSpaceSwitchContainer');
+    this.spacesGridContainer = document.getElementById('spacesGridContainer');
+
+    // Detail Space Elements
     this.bookmarksGrid = document.getElementById('bookmarksGrid');
     this.emptyState = document.getElementById('emptyState');
+    this.spaceDetailHeaderBanner = document.getElementById('spaceDetailHeaderBanner');
     this.activeSpaceTitle = document.getElementById('activeSpaceTitle');
     this.activeSpaceEmailBadge = document.getElementById('activeSpaceEmailBadge');
     this.activeSpaceDescription = document.getElementById('activeSpaceDescription');
+    this.activeSpaceColorIndicator = document.getElementById('activeSpaceColorIndicator');
+    this.searchResultsHeader = document.getElementById('searchResultsHeader');
+    this.searchResultCount = document.getElementById('searchResultCount');
+    this.searchQueryLabel = document.getElementById('searchQueryLabel');
+    this.btnClearSearch = document.getElementById('btnClearSearch');
     this.deadLinksAlert = document.getElementById('deadLinksAlert');
     this.deadLinksAlertText = document.getElementById('deadLinksAlertText');
 
@@ -397,13 +413,45 @@ class EasyTabManagerApp {
     // Search events
     const handleSearch = (e) => {
       this.searchQuery = e.target.value.toLowerCase().trim();
-      this.renderBookmarks();
+      if (this.searchQuery && this.currentView !== 'detail') {
+        this.navigateToDetail(this.data.activeSpaceId, false);
+      }
+      this.render();
     };
     this.globalSearchInput.addEventListener('input', handleSearch);
     this.mobileSearchInput.addEventListener('input', handleSearch);
 
+    // Clear Search Button
+    if (this.btnClearSearch) {
+      this.btnClearSearch.addEventListener('click', () => {
+        this.searchQuery = '';
+        if (this.globalSearchInput) this.globalSearchInput.value = '';
+        if (this.mobileSearchInput) this.mobileSearchInput.value = '';
+        this.render();
+      });
+    }
+
+    // Brand click returns to categories home
+    if (this.brandLogoHome) {
+      this.brandLogoHome.addEventListener('click', () => {
+        this.navigateToCategories();
+      });
+    }
+
+    // Back to Categories View Button
+    if (this.btnBackToCategories) {
+      this.btnBackToCategories.addEventListener('click', () => {
+        this.navigateToCategories();
+      });
+    }
+
     // Add Bookmark Modals
-    this.btnOpenAddBookmark.addEventListener('click', () => this.openBookmarkModal());
+    if (this.btnOpenAddBookmark) {
+      this.btnOpenAddBookmark.addEventListener('click', () => this.openBookmarkModal());
+    }
+    if (this.btnDetailAddBookmark) {
+      this.btnDetailAddBookmark.addEventListener('click', () => this.openBookmarkModal());
+    }
     this.btnCloseBookmarkModal.addEventListener('click', () => this.closeBookmarkModal());
     this.btnCancelBookmarkModal.addEventListener('click', () => this.closeBookmarkModal());
     this.formBookmark.addEventListener('submit', (e) => this.handleSaveBookmark(e));
@@ -463,6 +511,15 @@ class EasyTabManagerApp {
     // Export/Import JSON
     this.btnExportJson.addEventListener('click', () => this.exportBackup());
     this.fileImportJson.addEventListener('change', (e) => this.importBackup(e));
+    if (this.btnReloadCsv) {
+      this.btnReloadCsv.addEventListener('click', async () => {
+        this.menuMore.classList.add('hidden');
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+        await this.initCsvSync();
+        this.showToast('Reloaded all data from CSV files!');
+      });
+    }
   }
 
   // Extract clean domain for favicons & titles
@@ -487,6 +544,17 @@ class EasyTabManagerApp {
       return 'https://' + url;
     }
     return url;
+  }
+
+  // Deterministic pleasing color generation for domains/names without icons
+  getColorForString(str) {
+    if (!str) return COLOR_PALETTE[0];
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const index = Math.abs(hash) % COLOR_PALETTE.length;
+    return COLOR_PALETTE[index];
   }
 
   // Get high-res logo URL with multi-fallback support (Google Favicon & DuckDuckGo Favicon)
@@ -531,61 +599,300 @@ class EasyTabManagerApp {
     this.render();
   }
 
+  // Navigation between Categories Overview and Space Detail View
+  navigateToCategories() {
+    this.currentView = 'categories';
+    this.searchQuery = '';
+    if (this.globalSearchInput) this.globalSearchInput.value = '';
+    if (this.mobileSearchInput) this.mobileSearchInput.value = '';
+
+    // Make Add Bookmark and Check Health buttons invisible (keeps width & spacing fixed)
+    if (this.btnOpenAddBookmark) {
+      this.btnOpenAddBookmark.classList.add('invisible', 'pointer-events-none');
+      this.btnOpenAddBookmark.classList.remove('hidden');
+    }
+    if (this.btnCheckHealth) {
+      this.btnCheckHealth.classList.add('invisible', 'pointer-events-none');
+      this.btnCheckHealth.classList.remove('hidden');
+    }
+
+    // Animate detail out
+    this.viewSpaceDetail.classList.add('opacity-0', 'translate-x-8');
+    setTimeout(() => {
+      this.viewSpaceDetail.classList.add('hidden');
+      this.viewCategories.classList.remove('hidden');
+      // Force reflow for smooth animation
+      void this.viewCategories.offsetWidth;
+      this.viewCategories.classList.remove('opacity-0', 'scale-95');
+      this.viewCategories.classList.add('opacity-100', 'scale-100');
+      this.renderCategoriesGrid();
+      lucide.createIcons();
+    }, 180);
+  }
+
+  navigateToDetail(spaceId, animate = true) {
+    this.currentView = 'detail';
+    if (spaceId) {
+      this.data.activeSpaceId = spaceId;
+      this.saveData();
+    }
+
+    // Make Add Bookmark and Check Health buttons visible in detail screen
+    if (this.btnOpenAddBookmark) {
+      this.btnOpenAddBookmark.classList.remove('invisible', 'pointer-events-none', 'hidden');
+    }
+    if (this.btnCheckHealth) {
+      this.btnCheckHealth.classList.remove('invisible', 'pointer-events-none', 'hidden');
+    }
+
+    if (animate) {
+      // Animate categories view out
+      this.viewCategories.classList.remove('opacity-100', 'scale-100');
+      this.viewCategories.classList.add('opacity-0', 'scale-95');
+
+      setTimeout(() => {
+        this.viewCategories.classList.add('hidden');
+        this.viewSpaceDetail.classList.remove('hidden');
+        this.renderActiveSpaceHeader();
+        this.renderQuickSpaceSwitch();
+        this.renderBookmarks();
+        this.checkAndRenderDeadAlert();
+        lucide.createIcons();
+
+        // Animate detail view in
+        void this.viewSpaceDetail.offsetWidth;
+        this.viewSpaceDetail.classList.remove('opacity-0', 'translate-x-8');
+        this.viewSpaceDetail.classList.add('opacity-100', 'translate-x-0');
+      }, 180);
+    } else {
+      this.viewCategories.classList.add('hidden');
+      this.viewSpaceDetail.classList.remove('hidden', 'opacity-0', 'translate-x-8');
+      this.viewSpaceDetail.classList.add('opacity-100', 'translate-x-0');
+      this.renderActiveSpaceHeader();
+      this.renderQuickSpaceSwitch();
+      this.renderBookmarks();
+      this.checkAndRenderDeadAlert();
+      lucide.createIcons();
+    }
+  }
+
   // UI Render
   render() {
-    this.renderSpaces();
-    this.renderActiveSpaceHeader();
-    this.renderBookmarks();
-    this.checkAndRenderDeadAlert();
+    if (this.currentView === 'categories') {
+      if (this.btnOpenAddBookmark) {
+        this.btnOpenAddBookmark.classList.add('invisible', 'pointer-events-none');
+        this.btnOpenAddBookmark.classList.remove('hidden');
+      }
+      if (this.btnCheckHealth) {
+        this.btnCheckHealth.classList.add('invisible', 'pointer-events-none');
+        this.btnCheckHealth.classList.remove('hidden');
+      }
+      this.viewCategories.classList.remove('hidden', 'opacity-0', 'scale-95');
+      this.viewCategories.classList.add('opacity-100', 'scale-100');
+      this.viewSpaceDetail.classList.add('hidden', 'opacity-0');
+      this.renderCategoriesGrid();
+    } else {
+      if (this.btnOpenAddBookmark) {
+        this.btnOpenAddBookmark.classList.remove('invisible', 'pointer-events-none', 'hidden');
+      }
+      if (this.btnCheckHealth) {
+        this.btnCheckHealth.classList.remove('invisible', 'pointer-events-none', 'hidden');
+      }
+      this.viewCategories.classList.add('hidden', 'opacity-0');
+      this.viewSpaceDetail.classList.remove('hidden', 'opacity-0', 'translate-x-8');
+      this.viewSpaceDetail.classList.add('opacity-100', 'translate-x-0');
+      this.renderActiveSpaceHeader();
+      this.renderQuickSpaceSwitch();
+      this.renderBookmarks();
+      this.checkAndRenderDeadAlert();
+    }
     lucide.createIcons();
   }
 
-  renderSpaces() {
-    this.spacesTabsContainer.innerHTML = '';
+  // Render First Page: Category Cards Grid
+  renderCategoriesGrid() {
+    if (!this.spacesGridContainer) return;
+    this.spacesGridContainer.innerHTML = '';
+
+    this.data.spaces.forEach(space => {
+      const spaceBookmarks = this.data.bookmarks.filter(b => b.spaceId === space.id);
+      const count = spaceBookmarks.length;
+      const spaceColor = space.color || '#6366f1';
+
+      // Card Element
+      const card = document.createElement('div');
+      card.className = 'group relative bg-white dark:bg-slate-900/80 backdrop-blur-xs border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-3xl p-6 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between overflow-hidden';
+
+      // Subtle ambient glowing background blur on hover
+      const glow = document.createElement('div');
+      glow.className = 'absolute -right-12 -top-12 w-44 h-44 rounded-full opacity-10 group-hover:opacity-25 blur-3xl pointer-events-none transition-opacity duration-500';
+      glow.style.backgroundColor = spaceColor;
+      card.appendChild(glow);
+
+      // Bookmark preview icon badges (up to 4 icons)
+      const previewIcons = spaceBookmarks.slice(0, 4).map(bm => {
+        const logo = this.getLogoUrl(bm.url);
+        const secLogo = this.getSecondaryLogoUrl(bm.url);
+        return `
+          <div class="w-8 h-8 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 p-1.5 flex items-center justify-center -ml-2 first:ml-0 shadow-xs group-hover:scale-105 transition-transform" title="${this.escapeHtml(bm.name)}">
+            <img src="${logo}" alt="" class="w-full h-full object-contain" onerror="this.onerror=null; this.src='${secLogo}'; this.onerror=()=>{ this.style.display='none'; };" />
+          </div>
+        `;
+      }).join('');
+
+      card.innerHTML += `
+        <div class="relative z-10">
+          <!-- Top Row: Icon Badge & Open Arrow Button -->
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <!-- Icon with soft tinted rounded container -->
+            <div class="w-13 h-13 rounded-2xl flex items-center justify-center shadow-xs transition-transform duration-300 group-hover:scale-105" style="background-color: ${spaceColor}18; color: ${spaceColor};">
+              <i data-lucide="folder" class="w-6 h-6 stroke-[2.2]"></i>
+            </div>
+
+            <!-- Pill Status / Count & Quick Navigate Arrow -->
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 tracking-tight">
+                ${count} ${count === 1 ? 'link' : 'links'}
+              </span>
+              <div class="w-8 h-8 rounded-full bg-slate-100/80 dark:bg-slate-800 text-slate-400 group-hover:bg-slate-900 group-hover:text-white dark:group-hover:bg-white dark:group-hover:text-slate-900 flex items-center justify-center transition-all duration-200 shadow-xs">
+                <i data-lucide="arrow-right" class="w-4 h-4 transition-transform group-hover:translate-x-0.5"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Space Title & Email Tag -->
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: ${spaceColor};"></span>
+              <h3 class="font-bold text-lg text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors tracking-tight">
+                ${this.escapeHtml(space.name)}
+              </h3>
+            </div>
+            ${space.email ? `
+              <div class="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <i data-lucide="mail" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span class="truncate max-w-[210px] font-mono text-[11px]">${this.escapeHtml(space.email)}</span>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Description -->
+          <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-3 leading-relaxed">
+            ${this.escapeHtml(space.description || 'Collection of workspaces, tabs, and essential bookmarks.')}
+          </p>
+        </div>
+
+        <!-- Card Footer: Live Link Previews & Open All Links button -->
+        <div class="relative z-10 mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
+          <div class="flex items-center">
+            ${previewIcons}
+            ${count > 4 ? `<span class="text-[11px] font-semibold text-slate-400 dark:text-slate-500 ml-2.5">+${count - 4} more</span>` : ''}
+            ${count === 0 ? `<span class="text-xs text-slate-400 italic">No links in this space yet</span>` : ''}
+          </div>
+
+          ${count > 0 ? `
+            <button 
+              type="button" 
+              class="btn-open-space-tabs inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/60 border border-brand-200/80 dark:border-brand-900/60 transition shadow-2xs hover:scale-105"
+              title="Open all ${count} links in new tabs"
+            >
+              <span>Open All Tabs</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </button>
+          ` : `
+            <span class="text-xs text-slate-400 flex items-center gap-1">
+              <span>View</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </span>
+          `}
+        </div>
+      `;
+
+      // Open all tabs button listener with stopPropagation so it doesn't trigger card navigation
+      const btnOpenAll = card.querySelector('.btn-open-space-tabs');
+      if (btnOpenAll) {
+        btnOpenAll.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.openAllTabsForSpace(space.id);
+        });
+      }
+
+      // Click card to open category and animate inside
+      card.addEventListener('click', (e) => {
+        this.navigateToDetail(space.id, true);
+      });
+
+      this.spacesGridContainer.appendChild(card);
+    });
+  }
+
+  // Quick switcher pills in detail view top bar
+  renderQuickSpaceSwitch() {
+    if (!this.quickSpaceSwitchContainer) return;
+    this.quickSpaceSwitchContainer.innerHTML = '';
+
+    // If currently searching, hide category switcher tabs completely to avoid confusion
+    if (this.searchQuery) {
+      this.quickSpaceSwitchContainer.classList.add('hidden');
+      return;
+    }
+    this.quickSpaceSwitchContainer.classList.remove('hidden');
+
     const activeSpace = this.getActiveSpace();
 
     this.data.spaces.forEach(space => {
       const isActive = space.id === activeSpace.id;
-      const btn = document.createElement('button');
-      btn.className = `flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
+      const pill = document.createElement('button');
+      pill.className = `flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold transition ${
         isActive 
-          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm' 
+          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs' 
           : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
       }`;
-
-      // Colored account indicator dot
-      const colorDot = document.createElement('span');
-      colorDot.className = 'w-2 h-2 rounded-full flex-shrink-0';
-      colorDot.style.backgroundColor = space.color || '#4f46e5';
-
-      // Title & Optional Email
-      const textSpan = document.createElement('span');
-      textSpan.textContent = space.name;
-
-      btn.appendChild(colorDot);
-      btn.appendChild(textSpan);
-
-      if (space.email) {
-        const emailTag = document.createElement('span');
-        emailTag.className = `text-[10px] font-normal px-1.5 py-0.2 rounded-md ${
-          isActive 
-            ? 'bg-white/20 text-white dark:bg-slate-900/20 dark:text-slate-900' 
-            : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-        }`;
-        emailTag.textContent = space.email;
-        btn.appendChild(emailTag);
-      }
-
-      btn.addEventListener('click', () => this.setActiveSpace(space.id));
-      this.spacesTabsContainer.appendChild(btn);
+      pill.innerHTML = `
+        <span class="w-2 h-2 rounded-full" style="background-color: ${space.color || '#4f46e5'}"></span>
+        <span>${this.escapeHtml(space.name)}</span>
+      `;
+      pill.addEventListener('click', () => {
+        this.data.activeSpaceId = space.id;
+        this.saveData();
+        this.renderActiveSpaceHeader();
+        this.renderQuickSpaceSwitch();
+        this.renderBookmarks();
+        this.checkAndRenderDeadAlert();
+        lucide.createIcons();
+      });
+      this.quickSpaceSwitchContainer.appendChild(pill);
     });
   }
 
   renderActiveSpaceHeader() {
+    const isSearching = Boolean(this.searchQuery);
+
+    if (isSearching) {
+      // In search mode, hide space-specific header and show search results header
+      if (this.spaceDetailHeaderBanner) this.spaceDetailHeaderBanner.classList.add('hidden');
+      if (this.searchResultsHeader) {
+        this.searchResultsHeader.classList.remove('hidden');
+        if (this.searchQueryLabel) {
+          this.searchQueryLabel.textContent = `Showing results matching "${this.searchQuery}" across all categories`;
+        }
+      }
+      return;
+    }
+
+    // In normal space view, show space banner and hide search results header
+    if (this.spaceDetailHeaderBanner) this.spaceDetailHeaderBanner.classList.remove('hidden');
+    if (this.searchResultsHeader) this.searchResultsHeader.classList.add('hidden');
+
     const space = this.getActiveSpace();
     if (!space) return;
 
     this.activeSpaceTitle.textContent = space.name;
+    if (this.activeSpaceColorIndicator) {
+      this.activeSpaceColorIndicator.style.backgroundColor = space.color || '#4f46e5';
+    }
+
     if (space.email) {
       this.activeSpaceEmailBadge.textContent = space.email;
       this.activeSpaceEmailBadge.classList.remove('hidden');
@@ -594,7 +901,7 @@ class EasyTabManagerApp {
     }
 
     const count = this.data.bookmarks.filter(b => b.spaceId === space.id).length;
-    this.activeSpaceDescription.textContent = `${count} ${count === 1 ? 'bookmark' : 'bookmarks'} in this space &bull; ${space.description || 'Quick access dashboard'}`;
+    this.activeSpaceDescription.innerHTML = `${count} ${count === 1 ? 'bookmark' : 'bookmarks'} in this space &bull; ${this.escapeHtml(space.description || 'Quick access dashboard')}`;
   }
 
   renderBookmarks() {
@@ -611,12 +918,24 @@ class EasyTabManagerApp {
         b.name.toLowerCase().includes(this.searchQuery) || 
         b.url.toLowerCase().includes(this.searchQuery)
       );
+      if (this.searchResultCount) {
+        this.searchResultCount.textContent = bookmarks.length;
+      }
     } else {
       bookmarks = bookmarks.filter(b => b.spaceId === activeSpace.id);
     }
 
     if (bookmarks.length === 0) {
       this.emptyState.classList.remove('hidden');
+      const emptyTitle = this.emptyState.querySelector('h3');
+      const emptyDesc = this.emptyState.querySelector('p');
+      if (isSearching) {
+        if (emptyTitle) emptyTitle.textContent = `No bookmarks found for "${this.searchQuery}"`;
+        if (emptyDesc) emptyDesc.textContent = 'Try searching with another keyword or domain name.';
+      } else {
+        if (emptyTitle) emptyTitle.textContent = 'No bookmarks in this space yet';
+        if (emptyDesc) emptyDesc.textContent = 'Add your web apps, Google Docs, dashboards, or links. We will automatically grab the logo and favicon!';
+      }
       return;
     }
 
@@ -632,18 +951,19 @@ class EasyTabManagerApp {
 
   createBookmarkCard(bm, showSpaceTag = false) {
     const card = document.createElement('div');
-    card.className = 'group relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-500/50 dark:hover:border-brand-500/50 rounded-2xl p-4 shadow-xs hover:shadow-lg transition-all duration-200 flex flex-col justify-between';
+    card.className = 'group relative bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-brand-500/60 dark:hover:border-brand-500/60 rounded-2xl p-5 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between cursor-pointer select-none overflow-hidden';
 
     const domain = this.extractDomain(bm.url);
     const logoUrl = this.getLogoUrl(bm.url);
     const secondaryLogoUrl = this.getSecondaryLogoUrl(bm.url);
+    const fallbackColor = this.getColorForString(bm.name + domain);
 
     // Status indicator badge
     let statusBadge = '';
     if (bm.status === 'dead') {
-      statusBadge = '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300 border border-red-200 dark:border-red-800">Dead</span>';
+      statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300 border border-red-200 dark:border-red-800">Dead</span>';
     } else if (bm.status === 'alive') {
-      statusBadge = '<span class="w-2 h-2 rounded-full bg-emerald-500" title="Alive"></span>';
+      statusBadge = '<span class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-500/20"></span>Online</span>';
     }
 
     // Space name tag if searching globally
@@ -651,24 +971,32 @@ class EasyTabManagerApp {
     if (showSpaceTag) {
       const parentSpace = this.data.spaces.find(s => s.id === bm.spaceId);
       if (parentSpace) {
-        spaceTag = `<span class="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 max-w-[120px] truncate">${parentSpace.name}</span>`;
+        spaceTag = `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 max-w-[120px] truncate">${parentSpace.name}</span>`;
       }
     }
 
     card.innerHTML = `
-      <div>
+      <!-- Immersive right-side color aura: vibrant fallback color base with logo blend -->
+      <div class="card-ambient-glow absolute -right-10 -bottom-10 w-44 h-44 rounded-full opacity-20 dark:opacity-30 group-hover:opacity-45 dark:group-hover:opacity-60 blur-3xl pointer-events-none transition-all duration-500 transform group-hover:scale-125 overflow-hidden" style="background-color: ${fallbackColor};">
+        <img src="${logoUrl}" alt="" class="w-full h-full object-cover scale-150 filter saturate-200 contrast-125 opacity-70" onerror="this.onerror=null; this.src='${secondaryLogoUrl}'; this.onerror=()=>{ this.remove(); };" />
+      </div>
+
+      <div class="relative z-10">
         <!-- Card Top Bar: Icon, Title, Actions -->
-        <div class="flex items-start justify-between gap-3 mb-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <!-- Site Logo / Photo -->
-            <div class="w-11 h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-2 flex-shrink-0 group-hover:scale-105 transition">
+        <div class="flex items-start justify-between gap-3 mb-3.5">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <!-- Site Logo / Photo with colored fallback avatar -->
+            <div class="w-12 h-12 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center p-2.5 flex-shrink-0 group-hover:scale-105 group-hover:shadow-md transition-all duration-200 shadow-2xs relative overflow-hidden">
               <img 
                 src="${logoUrl}" 
                 alt="${bm.name}" 
-                class="w-full h-full object-contain"
-                onerror="this.onerror=null; this.src='${secondaryLogoUrl}'; this.onerror=()=>{ this.style.display='none'; this.nextElementSibling.style.display='block'; };" 
+                class="w-full h-full object-contain relative z-10"
+                onload="this.classList.remove('hidden'); const fb = this.nextElementSibling; if(fb) { fb.classList.add('hidden'); fb.classList.remove('flex'); }"
+                onerror="this.onerror=null; this.src='${secondaryLogoUrl}'; this.onerror=()=>{ this.classList.add('hidden'); const fb = this.nextElementSibling; if(fb){ fb.classList.remove('hidden'); fb.classList.add('flex'); } };" 
               />
-              <i data-lucide="globe" class="w-5 h-5 text-slate-400 hidden"></i>
+              <div class="fallback-icon-avatar absolute inset-0 hidden items-center justify-center font-bold text-base text-white select-none shadow-inner" style="background-color: ${fallbackColor};">
+                ${(bm.name || domain || 'W').charAt(0).toUpperCase()}
+              </div>
             </div>
             
             <!-- Site Name & Domain -->
@@ -700,36 +1028,41 @@ class EasyTabManagerApp {
         </div>
 
         <!-- URL Preview -->
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800" title="${bm.url}">
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate px-3 py-2 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800/80 backdrop-blur-xs" title="${bm.url}">
           ${this.escapeHtml(bm.url)}
         </p>
       </div>
 
-      <!-- Card Bottom Bar: Space / Status & Open Action -->
-      <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
-        <div class="flex items-center gap-2">
-          ${statusBadge}
-          ${spaceTag}
+      <!-- Card Bottom Bar: Full Title, Space Tag & Status Info (No cut-off, arrow removed) -->
+      <div class="relative z-10 mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800/80 flex flex-col gap-2">
+        <!-- Full bookmark title (not cut off) -->
+        <p class="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors line-clamp-2 leading-relaxed" title="${this.escapeHtml(bm.name)}">
+          ${this.escapeHtml(bm.name)}
+        </p>
+
+        <!-- Status & Space Badges -->
+        <div class="flex items-center justify-between text-xs pt-0.5">
+          <div class="flex items-center gap-2">
+            ${statusBadge}
+            ${spaceTag}
+          </div>
         </div>
-        <a 
-          href="${bm.url}" 
-          target="_blank" 
-          rel="noopener noreferrer" 
-          class="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
-        >
-          <span>Open</span>
-          <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
-        </a>
       </div>
     `;
 
-    // Button event listeners
+    // Clicking anywhere on the card opens the link
+    card.addEventListener('click', () => {
+      window.open(bm.url, '_blank', 'noopener,noreferrer');
+    });
+
+    // Edit button stopPropagation
     card.querySelector('.btn-edit-bm').addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       this.openBookmarkModal(bm);
     });
 
+    // Delete button stopPropagation
     card.querySelector('.btn-delete-bm').addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -910,6 +1243,7 @@ class EasyTabManagerApp {
       this.data.spaces.push(newSpace);
       this.data.activeSpaceId = newSpace.id;
       this.showToast(`Space "${name}" created`);
+      this.navigateToDetail(newSpace.id, true);
     }
 
     this.saveData();
@@ -932,14 +1266,16 @@ class EasyTabManagerApp {
       this.data.activeSpaceId = this.data.spaces[0].id;
 
       this.saveData();
-      this.render();
       this.showToast('Space deleted');
+      this.navigateToCategories();
     }
   }
 
-  // Open all tabs in active space
-  openAllTabsInActiveSpace() {
-    const space = this.getActiveSpace();
+  // Open all tabs for a specific space
+  openAllTabsForSpace(spaceId) {
+    const space = this.data.spaces.find(s => s.id === spaceId);
+    if (!space) return;
+
     const bookmarks = this.data.bookmarks.filter(b => b.spaceId === space.id);
     if (bookmarks.length === 0) {
       alert('No bookmarks to open in this space.');
@@ -949,8 +1285,6 @@ class EasyTabManagerApp {
     let opened = 0;
     let blocked = false;
 
-    // Trigger tab opening via direct synthetic click on transient <a> elements
-    // to preserve trusted user gesture chain across modern browsers
     bookmarks.forEach(bm => {
       try {
         const link = document.createElement('a');
@@ -959,7 +1293,6 @@ class EasyTabManagerApp {
         link.rel = 'noopener noreferrer';
         document.body.appendChild(link);
         
-        // Window open probe
         const win = window.open(bm.url, '_blank');
         if (win && !win.closed && typeof win.closed !== 'undefined') {
           opened++;
@@ -973,7 +1306,6 @@ class EasyTabManagerApp {
     });
 
     if (blocked || opened < bookmarks.length) {
-      // Chrome blocked subsequent tabs due to popup protection
       if (this.popupBlockerModal) {
         this.popupBlockerModal.classList.remove('hidden');
         lucide.createIcons();
@@ -981,8 +1313,13 @@ class EasyTabManagerApp {
         alert('Chrome blocked additional tabs! Please click the "Pop-up blocked" icon in your address bar and select "Always allow popups" to open all tabs at once.');
       }
     } else {
-      this.showToast(`Opened ${opened} tabs`);
+      this.showToast(`Opened ${opened} tabs for "${space.name}"`);
     }
+  }
+
+  // Open all tabs in active space
+  openAllTabsInActiveSpace() {
+    this.openAllTabsForSpace(this.data.activeSpaceId);
   }
 
   // Check dead links / alive status
