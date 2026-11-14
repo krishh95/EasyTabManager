@@ -723,12 +723,6 @@ class EasyTabManagerApp {
       const card = document.createElement('div');
       card.className = 'group relative bg-white dark:bg-slate-900/80 backdrop-blur-xs border border-slate-200/90 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-3xl p-6 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between overflow-hidden';
 
-      // Subtle ambient glowing background blur on hover
-      const glow = document.createElement('div');
-      glow.className = 'absolute -right-12 -top-12 w-44 h-44 rounded-full opacity-10 group-hover:opacity-25 blur-3xl pointer-events-none transition-opacity duration-500';
-      glow.style.backgroundColor = spaceColor;
-      card.appendChild(glow);
-
       // Bookmark preview icon badges (up to 4 icons)
       const previewIcons = spaceBookmarks.slice(0, 4).map(bm => {
         const logo = this.getLogoUrl(bm.url);
@@ -740,7 +734,10 @@ class EasyTabManagerApp {
         `;
       }).join('');
 
-      card.innerHTML += `
+      card.innerHTML = `
+        <!-- Subtle ambient glowing background blur on hover -->
+        <div class="absolute -right-12 -top-12 w-44 h-44 rounded-full opacity-10 group-hover:opacity-25 blur-3xl pointer-events-none transition-opacity duration-500" style="background-color: ${spaceColor};"></div>
+
         <div class="relative z-10">
           <!-- Top Row: Icon Badge & Open Arrow Button -->
           <div class="flex items-center justify-between gap-3 mb-5">
