@@ -1,4 +1,10 @@
 id,spaceId,name,url,createdAt,status
+bm_1796294993111vfmv,space_1796294767324,Peerlist Jobs,https://peerlist.io/jobs/role,1796294993111,unknown
+bm_1796294962355b9y7,space_1796294767324,Welcometothejungle,https://www.welcometothejungle.com/en/jobs,1796294962355,unknown
+bm_1796294853354rx9x,space_1796294767324,Arc Jobs,https://arc.dev/en-in/remote-jobs,1796294853354,unknown
+bm_17962948245699qle,space_1796294767324,Weworkremotely,https://weworkremotely.com/,1796294824569,unknown
+bm_17962947419973y7z,space_1796294767324,Remoteok,https://remoteok.com/,1796294741997,unknown
+bm_1796294701065twfk,space_1796294767324,Wellfound,https://wellfound.com/jobs,1796294701065,unknown
 bm_17962944396368rlj,space_1794328266684,DeepLearning,https://learn.deeplearning.ai/courses/ai-code-review/lesson/8bhf0g/introduction?utm_source=home&utm_medium=course-landing-page&utm_campaign=summary-cta-button,1796294439636,unknown
 bm_1796294271999rsg3,space_1794327867533,Swift Docs,https://developer.apple.com/tutorials/develop-in-swift/,1796294271999,unknown
 bm_17946933305763m8w,space_1794328650096,City Flow Careers,https://careers.cityflo.com/,1794693330576,unknown
@@ -27,7 +33,7 @@ bm_1794328729041mq0x,space_1796294320313,Instahyre,https://www.instahyre.com/can
 bm_17943287172747axf,space_1796294320313,Linkedin,https://www.linkedin.com/feed/,1794328717274,unknown
 bm_1794328703154lddm,space_1796294320313,Indeeed,https://profile.indeed.com/,1794328703154,unknown
 bm_1794328681841hfg0,space_1796294320313,Naukri,https://www.naukri.com/mnjuser/homepage,1794328681841,unknown
-bm_1794328656954hzul,space_1796294320313,Workatastartup,https://www.workatastartup.com/companies?demographic=any&hasEquity=any&hasSalary=any&industry=any&interviewProcess=any&layout=list-compact&sortBy=created_desc&tab=any&usVisaNotRequired=any,1794328656954,unknown
+bm_1794328656954hzul,space_1796294767324,Workatastartup,https://www.workatastartup.com/companies?demographic=any&hasEquity=any&hasSalary=any&industry=any&interviewProcess=any&layout=list-compact&sortBy=created_desc&tab=any&usVisaNotRequired=any,1794328656954,unknown
 bm_1794328546862t5hd,space_1794327915314,JPA- Hibernate,https://vladmihalcea.com/the-best-way-to-map-a-onetomany-association-with-jpa-and-hibernate/,1794328546862,unknown
 bm_1794328523182ogtd,space_1794328506858,API Guidelines,https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md,1794328523182,unknown
 bm_17943284713527c9s,space_1794327915314,Start KTOR Backend app,https://start.ktor.io/settings,1794328471352,unknown
